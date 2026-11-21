@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Priority Preview</title>
+    <title>Priority &amp; Status Preview</title>
     <style>
       :root {
         --page: #0079bf;
@@ -56,11 +56,16 @@
       .badge.yellow { background: #946f00; }
       .badge.blue { background: #0c66e4; }
       .badge.light-gray { background: #758195; }
+      .badge.sky { background: #227d9b; }
+      .badge.purple { background: #6e5dc6; }
+      .badge.green { background: #1f845a; }
+      .badge + .badge { margin-left: 4px; }
+      .sorts { display: flex; gap: 4px; }
       .panel { flex: 1 1 360px; max-width: 560px; background: var(--panel); border-radius: 12px; padding: 16px 20px; }
       .panel h2 { margin: 0 0 4px; font-size: 18px; }
       .panel .section-title { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-weight: 600; }
       .panel .section-title img { width: 20px; }
-      iframe { width: 100%; border: 0; display: block; height: 44px; }
+      iframe { width: 100%; border: 0; display: block; height: 84px; }
       .popup { width: 304px; max-width: 100%; }
       .popup[hidden] { display: none; }
       .note { color: var(--muted); font-size: 12px; margin-top: 12px; }
@@ -69,7 +74,7 @@
   </head>
   <body>
     <header>
-      <strong>Priority: local preview (mock Trello)</strong>
+      <strong>Priority &amp; Status: local preview (mock Trello)</strong>
       <button type="button" id="settings">Board settings</button>
       <label><input type="checkbox" id="dark" /> Dark theme</label>
       <label><input type="checkbox" id="readonly" /> View-only member</label>
@@ -78,14 +83,17 @@
       <section class="list" aria-label="Backlog list">
         <div class="list-head">
           <span>Backlog</span>
-          <button type="button" id="sort">Sort by priority</button>
+          <span class="sorts">
+            <button type="button" id="sort-priority">Sort: priority</button>
+            <button type="button" id="sort-status">Sort: status</button>
+          </span>
         </div>
         <div id="cards"></div>
       </section>
       <section class="panel" aria-label="Card back">
         <h2 id="card-title"></h2>
         <div class="section-title"><img id="section-icon" alt="" /> <span id="section-name"></span></div>
-        <iframe id="section" title="Priority section"></iframe>
+        <iframe id="section" title="Priority and status section"></iframe>
         <p class="note">Click a card on the left to open its back. This page fakes Trello so the real Power-Up code can be tried locally.</p>
       </section>
       <section class="panel popup" id="popup" aria-label="Settings popup" hidden>
@@ -94,7 +102,7 @@
       </section>
     </main>
 
-    <script src="../js/priority.js"></script>
+    <script src="../js/categories.js"></script>
     <script src="../js/client.js"></script>
     <script>
       (function () {
@@ -111,11 +119,12 @@
           { id: 'c6', name: 'Rename “Projects” to “Spaces”' },
         ];
         store.data = {
-          c1: { priority: 2 },
-          c2: { priority: 4 },
-          c4: { priority: 1 },
+          c1: { priority: 2, status: 2 },
+          c2: { priority: 4, status: 1 },
+          c3: { status: 3 },
+          c4: { priority: 1, status: 4 },
           c5: { priority: 5 },
-          c6: { priority: 2 },
+          c6: { priority: 2, status: 3 },
         };
         store.activeCard = 'c1';
 
@@ -183,9 +192,9 @@
           caps['show-settings'](mock.makeT(null));
         });
 
-        document.getElementById('sort').addEventListener('click', function () {
+        function sortBy(index) {
           var t = mock.makeT(null);
-          var sorter = caps['list-sorters'](t)[0];
+          var sorter = caps['list-sorters'](t)[index];
           sorter.callback(t, { cards: cards.map(function (c) { return { id: c.id, name: c.name }; }) })
             .then(function (result) {
               cards = result.sortedIds.map(function (id) {
@@ -193,7 +202,9 @@
               });
               drawCards();
             });
-        });
+        }
+        document.getElementById('sort-priority').addEventListener('click', function () { sortBy(0); });
+        document.getElementById('sort-status').addEventListener('click', function () { sortBy(1); });
 
         document.getElementById('dark').addEventListener('change', function (e) {
           store.theme = e.target.checked ? 'dark' : 'light';

@@ -1,26 +1,26 @@
-# Priority: a Trello Power-Up
+# Priority & Status: a Trello Power-Up
 
-Gives every Trello card a priority level, shows it on the card, and sorts lists by it.
+Gives every Trello card a **priority** and a **status**, shows them on the card, and sorts lists by either.
 
-- **Back of the card:** a "Priority" section with five one-click levels. Clicking the selected level again clears it.
-- **Front of the card:** a colored badge with the level name. Cards with no priority get no badge.
-- **List menu:** Sort By… → **Priority (highest first)**. Cards with no priority go last, and cards at the same level keep their current order.
-- **Board settings:** rename the five levels for each board.
-- **Guests / non-members:** can see priorities but not change them.
+- **Back of the card:** a "Priority & Status" section with one row of one-click options for each. Clicking the selected option again clears it.
+- **Front of the card:** a colored badge for each one that's set. Cards with neither get no badge.
+- **List menu:** Sort By… → **Priority (highest first)** or **Status (Not started → Done)**. Unset cards go last, and tied cards keep their current order.
+- **Board settings:** rename any option for each board.
+- **Guests / non-members:** can see values but not change them.
 
-| Level | Default name | Badge color |
-|-------|--------------|-------------|
-| 1     | Highest      | red         |
-| 2     | High         | orange      |
-| 3     | Medium       | yellow      |
-| 4     | Low          | blue        |
-| 5     | Lowest       | gray        |
+| Priority | Badge color |   | Status      | Badge color |
+|----------|-------------|---|-------------|-------------|
+| Highest  | red         |   | Not started | gray        |
+| High     | orange      |   | Started     | sky blue    |
+| Medium   | yellow      |   | Review      | purple      |
+| Low      | blue        |   | Done        | green       |
+| Lowest   | gray        |   |             |             |
 
-Priorities are stored on each card, and level names on each board, in Trello's shared Power-Up data, so everyone on the board sees the same thing. No server or database is involved, and the app needs no API key.
+Values are stored on each card, and custom names on each board, in Trello's shared Power-Up data, so everyone on the board sees the same thing. No server or database is involved, and the app needs no API key.
 
-Cards store the level number (1–5), not its name. Renaming a level updates every card at that level right away.
+Cards store the option's position (1, 2, 3…), not its name. Renaming an option updates every card that has it right away.
 
-To change the default names or colors, edit `js/priority.js` and `css/powerup.css`, then run the tests.
+To add a category or change the default names or colors, edit `CATEGORIES` in `js/categories.js` (plus a `.c-<color>` rule in `css/powerup.css` for any new color), then run the tests.
 
 ## Install it for your workspace
 
@@ -39,7 +39,7 @@ Check that `https://<your-host>/index.html` loads. It shows a blank page, which 
 
 1. Open <https://trello.com/power-ups/admin> and choose your workspace.
 2. Click **New** and fill in:
-   - **Name:** Priority
+   - **Name:** Priority & Status
    - **Workspace:** yours
    - **Iframe connector URL:** `https://<your-host>/index.html`
 3. Open the **Capabilities** tab and turn on:
@@ -51,26 +51,26 @@ Check that `https://<your-host>/index.html` loads. It shows a blank page, which 
 
 ### 3. Turn it on for a board
 
-On a board in that workspace, open **Power-Ups → Custom** and click **Add** next to Priority. To rename levels, open **Power-Ups → Priority → ⋯ → Settings**.
+On a board in that workspace, open **Power-Ups → Custom** and click **Add** next to the Power-Up. To rename options, open **Power-Ups → (the Power-Up) → ⋯ → Settings**.
 
 ## Develop
 
 ```bash
-npm test               # priority logic tests
+npm test               # category logic tests
 npm run preview        # local preview server on port 8791
 ```
 
-Then open <http://localhost:8791/dev/preview.html>. It's a fake Trello board that runs the real Power-Up code, so you can try setting priorities, sorting, renaming levels, dark theme and view-only mode without deploying.
+Then open <http://localhost:8791/dev/preview.html>. It's a fake Trello board that runs the real Power-Up code, so you can try setting priority and status, sorting, renaming options, dark theme and view-only mode without deploying.
 
 ### Files
 
 | Path | What it is |
 |------|------------|
-| `index.html`, `js/client.js` | Connector Trello loads in the background: badges, card-back section, list sorter, settings |
-| `section.html`, `js/section.js` | The level picker on the back of a card |
-| `settings.html`, `js/settings.js` | Board settings popup for renaming levels |
-| `js/priority.js` | Levels, names, badges, sorting (no Trello code) |
+| `index.html`, `js/client.js` | Connector Trello loads in the background: badges, card-back section, list sorters, settings |
+| `section.html`, `js/section.js` | The priority and status picker on the back of a card |
+| `settings.html`, `js/settings.js` | Board settings popup for renaming options |
+| `js/categories.js` | Categories, options, names, badges, sorting (no Trello code) |
 | `js/ui.js`, `css/powerup.css` | Shared helpers and styles for the two iframes |
 | `img/` | Icons |
-| `test/` | Unit tests for `js/priority.js` |
+| `test/` | Unit tests for `js/categories.js` |
 | `dev/` | Local preview only: mock Trello, preview board, static server |

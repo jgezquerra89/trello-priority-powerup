@@ -7,12 +7,15 @@
   --input-bg: #ffffff;
   --input-border: #8590a2;
   --accent: #0c66e4;
-  /* Level colors, matched to Trello's badge colors. */
-  --level-1: #c9372c;
-  --level-2: #e56910;
-  --level-3: #b38600;
-  --level-4: #0c66e4;
-  --level-5: #8590a2;
+  /* Option colors, matched to Trello's badge colors. */
+  --c-red: #c9372c;
+  --c-orange: #e56910;
+  --c-yellow: #b38600;
+  --c-blue: #0c66e4;
+  --c-light-gray: #8590a2;
+  --c-sky: #227d9b;
+  --c-purple: #6e5dc6;
+  --c-green: #1f845a;
   --on-level: #ffffff;
 }
 
@@ -26,11 +29,14 @@
     --input-bg: #22272b;
     --input-border: #738496;
     --accent: #579dff;
-    --level-1: #f87168;
-    --level-2: #fea362;
-    --level-3: #e2b203;
-    --level-4: #579dff;
-    --level-5: #8c9bab;
+    --c-red: #f87168;
+    --c-orange: #fea362;
+    --c-yellow: #e2b203;
+    --c-blue: #579dff;
+    --c-light-gray: #8c9bab;
+    --c-sky: #6cc3e0;
+    --c-purple: #9f8fef;
+    --c-green: #4bce97;
     --on-level: #1d2125;
   }
 }
@@ -44,11 +50,14 @@
   --input-bg: #22272b;
   --input-border: #738496;
   --accent: #579dff;
-  --level-1: #f87168;
-  --level-2: #fea362;
-  --level-3: #e2b203;
-  --level-4: #579dff;
-  --level-5: #8c9bab;
+  --c-red: #f87168;
+  --c-orange: #fea362;
+  --c-yellow: #e2b203;
+  --c-blue: #579dff;
+  --c-light-gray: #8c9bab;
+  --c-sky: #6cc3e0;
+  --c-purple: #9f8fef;
+  --c-green: #4bce97;
   --on-level: #1d2125;
 }
 
@@ -66,12 +75,15 @@ body {
   padding: 2px 2px 4px;
 }
 
-/* Level colors, used by dots and selected buttons. */
-.level-1 { --level: var(--level-1); }
-.level-2 { --level: var(--level-2); }
-.level-3 { --level: var(--level-3); }
-.level-4 { --level: var(--level-4); }
-.level-5 { --level: var(--level-5); }
+/* Option colors, used by dots and selected buttons. */
+.c-red { --level: var(--c-red); }
+.c-orange { --level: var(--c-orange); }
+.c-yellow { --level: var(--c-yellow); }
+.c-blue { --level: var(--c-blue); }
+.c-light-gray { --level: var(--c-light-gray); }
+.c-sky { --level: var(--c-sky); }
+.c-purple { --level: var(--c-purple); }
+.c-green { --level: var(--c-green); }
 
 .dot {
   display: inline-block;
@@ -82,7 +94,21 @@ body {
   background: var(--level);
 }
 
-/* Card-back picker */
+/* Card-back picker: one row per category */
+.category-row {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.category-label {
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .levels {
   display: flex;
   flex-wrap: wrap;
@@ -143,16 +169,28 @@ button.level:disabled {
   font-size: 12px;
 }
 
-.setting-row {
-  display: grid;
-  grid-template-columns: 10px 56px 1fr;
-  align-items: center;
-  gap: 8px;
+.setting-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 0;
+  border: 0;
 }
 
-.setting-label {
-  color: var(--muted);
-  font-size: 12px;
+.setting-group legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.setting-row {
+  display: grid;
+  grid-template-columns: 10px 1fr;
+  align-items: center;
+  gap: 8px;
+  margin: 0; /* Trello's stylesheet adds a large top margin to labels */
 }
 
 .setting-row input {
@@ -216,4 +254,11 @@ button.link-button:hover {
 
 .message:empty {
   display: none;
+}
+
+@media (max-width: 360px) {
+  .category-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
 }
