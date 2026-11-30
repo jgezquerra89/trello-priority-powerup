@@ -19,6 +19,24 @@
   }
 
   TrelloPowerUp.initialize({
+    // Board header button: opens the full-screen Gantt view.
+    'board-buttons': function () {
+      return [
+        {
+          icon: { dark: iconUrl('icon-gantt-white'), light: iconUrl('icon-gantt') },
+          text: 'Gantt',
+          condition: 'always',
+          callback: function (t) {
+            return t.modal({
+              title: 'Gantt',
+              url: './gantt.html',
+              fullscreen: true,
+            });
+          },
+        },
+      ];
+    },
+
     // Front of the card: one colored badge per category that is set.
     'card-badges': function (t) {
       return Promise.all(

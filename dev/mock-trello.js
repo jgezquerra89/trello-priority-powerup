@@ -38,6 +38,7 @@
     return {
       get: function (scope, visibility, key, def) {
         var bucket = store.data[resolveId(scope)] || {};
+        if (key === undefined) return Promise.resolve(clone(bucket));
         var v = bucket[key];
         return Promise.resolve(v === undefined ? def : clone(v));
       },
@@ -54,6 +55,21 @@
         if (!store.canEdit) return Promise.reject(new Error('read only'));
         if (store.data[id]) delete store.data[id][key];
         setTimeout(notify, 0);
+        return Promise.resolve();
+      },
+      lists: function () {
+        return Promise.resolve(clone(store.lists || []));
+      },
+      modal: function (opts) {
+        if (store.onModal) store.onModal(opts);
+        return Promise.resolve();
+      },
+      closeModal: function () {
+        if (store.onCloseModal) store.onCloseModal();
+        return Promise.resolve();
+      },
+      showCard: function (id) {
+        if (store.onShowCard) store.onShowCard(id);
         return Promise.resolve();
       },
       popup: function (opts) {

@@ -69,12 +69,19 @@
       .popup { width: 304px; max-width: 100%; }
       .popup[hidden] { display: none; }
       .note { color: var(--muted); font-size: 12px; margin-top: 12px; }
+      .modal { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: rgba(9,30,66,.55); padding: 24px; }
+      .modal[hidden] { display: none; }
+      .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: var(--panel); border-radius: 8px 8px 0 0; font-weight: 600; }
+      .modal-head button { font: inherit; padding: 4px 10px; border: 0; border-radius: 4px; cursor: pointer; }
+      .modal iframe { flex: 1; height: auto; background: var(--panel); border-radius: 0 0 8px 8px; }
+      header button img { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
     </style>
     <script src="./mock-trello.js"></script>
   </head>
   <body>
     <header>
       <strong>Priority &amp; Status: local preview (mock Trello)</strong>
+      <span id="board-buttons"></span>
       <button type="button" id="settings">Board settings</button>
       <label><input type="checkbox" id="dark" /> Dark theme</label>
       <label><input type="checkbox" id="readonly" /> View-only member</label>
@@ -101,6 +108,10 @@
         <iframe id="popup-frame" title="Settings"></iframe>
       </section>
     </main>
+    <div class="modal" id="modal" hidden>
+      <div class="modal-head"><span id="modal-title"></span><button type="button" id="modal-close">Close</button></div>
+      <iframe id="modal-frame" title="Modal"></iframe>
+    </div>
 
     <script src="../js/categories.js"></script>
     <script src="../js/client.js"></script>
@@ -127,6 +138,49 @@
           c6: { priority: 2, status: 3 },
         };
         store.activeCard = 'c1';
+
+        // Board lists with start/due dates for the Gantt view, relative to today.
+        function at(offsetDays) {
+          var d = new Date();
+          d.setHours(12, 0, 0, 0);
+          d.setDate(d.getDate() + offsetDays);
+          return d.toISOString();
+        }
+        function withDates(id, start, due, extra) {
+          var c = cards.filter(function (x) { return x.id === id; })[0];
+          return Object.assign({ id: id, name: c.name, start: start === null ? null : at(start), due: due === null ? null : at(due) }, extra || {});
+        }
+        store.lists = [
+          {
+            id: 'L1', name: 'Backlog',
+            cards: [
+              withDates('c1', -6, 9),
+              withDates('c2', 12, 26),
+              withDates('c3', null, null),
+              withDates('c5', null, 18),
+              withDates('c6', 3, null),
+            ],
+          },
+          {
+            id: 'L2', name: 'In progress',
+            cards: [
+              { id: 'c7', name: 'Billing page redesign', start: at(-10), due: at(-2) },
+              { id: 'c8', name: 'API rate limiting', start: at(-3), due: at(6) },
+              { id: 'c9', name: 'Mobile push notifications', start: at(1), due: at(14) },
+            ],
+          },
+          {
+            id: 'L3', name: 'Shipped',
+            cards: [
+              withDates('c4', -20, -12),
+              { id: 'c10', name: 'Password reset flow', start: at(-18), due: at(-15), dueComplete: true },
+            ],
+          },
+        ];
+        store.data.c7 = { priority: 1, status: 2 };
+        store.data.c8 = { priority: 2, status: 3 };
+        store.data.c9 = { priority: 3, status: 1 };
+        store.data.c10 = { priority: 3, status: 4 };
 
         var cardsEl = document.getElementById('cards');
         var frame = document.getElementById('section');
@@ -218,6 +272,38 @@
           openCard(store.activeCard);
           if (!popup.hidden) caps['show-settings'](mock.makeT(null));
         });
+
+        // Board buttons (the Gantt button) and the full-screen modal they open.
+        var modal = document.getElementById('modal');
+        var modalFrame = document.getElementById('modal-frame');
+        caps['board-buttons'](mock.makeT(null)).forEach(function (b) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          var img = document.createElement('img');
+          img.src = b.icon.light;
+          img.alt = '';
+          btn.appendChild(img);
+          btn.appendChild(document.createTextNode(b.text));
+          btn.addEventListener('click', function () { b.callback(mock.makeT(null)); });
+          document.getElementById('board-buttons').appendChild(btn);
+        });
+        store.onModal = function (opts) {
+          document.getElementById('modal-title').textContent = opts.title;
+          modalFrame.src = new URL('./gantt-frame.html', location.href).href + '?r=' + Date.now();
+          modal.hidden = false;
+        };
+        store.onCloseModal = function () {
+          modal.hidden = true;
+          modalFrame.src = 'about:blank';
+        };
+        document.getElementById('modal-close').addEventListener('click', store.onCloseModal);
+        store.onShowCard = function (id) {
+          store.lastShownCard = id;
+          if (cards.some(function (c) { return c.id === id; })) {
+            store.onCloseModal();
+            openCard(id);
+          }
+        };
 
         store.onChange = drawCards;
         openCard('c1');
