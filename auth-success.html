@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Connected to Trello</title>
+    <style>
+      :root { --bg: #ffffff; --text: #172b4d; --muted: #626f86; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #1d2125; --text: #b6c2cf; --muted: #8c9bab; } }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        box-sizing: border-box;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        text-align: center;
+      }
+      p { margin: 4px 0; }
+      .muted { color: var(--muted); font-size: 14px; }
+    </style>
+    <script src="https://p.trellocdn.com/power-up.min.js"></script>
+  </head>
+  <body>
+    <div>
+      <p id="msg"><strong>Connecting…</strong></p>
+      <p class="muted">This window closes by itself. If it doesn't, you can close it.</p>
+    </div>
+    <script src="./js/config.js"></script>
+    <script>
+      // Trello sends the sign-in popup back here with #token=… in the address.
+      // Creating the Power-Up iframe client with the app key makes Trello's
+      // library hand the token to the Gantt view that opened this window.
+      (function () {
+        var cfg = window.POWERUP_CONFIG || {};
+        var denied = /token=$/.test(location.hash);
+        document.getElementById('msg').innerHTML = denied
+          ? '<strong>Not connected.</strong>'
+          : '<strong>Connected to Trello.</strong>';
+        if (cfg.appKey && window.TrelloPowerUp) {
+          window.TrelloPowerUp.iframe({ appKey: cfg.appKey, appName: cfg.appName });
+        }
+      })();
+    </script>
+  </body>
+</html>

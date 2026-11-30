@@ -73,8 +73,10 @@
   }
 
   function connect() {
+    // Trello only returns to addresses on the API key's "Allowed origins" list.
+    var returnUrl = new URL('./auth-success.html', window.location.href).href;
     t.getRestApi()
-      .authorize({ scope: 'read,write', expiration: 'never' })
+      .authorize({ scope: 'read,write', expiration: 'never', returnUrl: returnUrl })
       .then(
         function () {
           auth.authorized = true;
