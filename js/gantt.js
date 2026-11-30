@@ -27,7 +27,7 @@
     /* storage unavailable: use defaults */
   }
 
-  var source = null; // { lists, data, statusNames, priorityNames }
+  var source = null; // { lists, data, statusNames, priorityNames, members, memberById, cardById }
   var firstRender = true;
 
   UI.applyTheme(t);
@@ -112,6 +112,35 @@
       });
   }
 
+  // Generic Trello API call with the key and token in the Authorization header.
+  function apiRequest(method, path, body) {
+    return t
+      .getRestApi()
+      .getToken()
+      .then(function (token) {
+        if (!token) throw new Error('not-authorized');
+        var opts = {
+          method: method,
+          headers: { Authorization: 'OAuth oauth_consumer_key="' + CONFIG.appKey + '", oauth_token="' + token + '"' },
+        };
+        if (body) {
+          opts.headers['Content-Type'] = 'application/json';
+          opts.body = JSON.stringify(body);
+        }
+        return fetch('https://api.trello.com/1' + path, opts);
+      })
+      .then(function (res) {
+        if (res.status === 401) {
+          auth.authorized = false;
+          throw new Error('not-authorized');
+        }
+        if (!res.ok) throw new Error('http-' + res.status);
+        return res.json().catch(function () {
+          return null;
+        });
+      });
+  }
+
   // ---------- side panel ----------
 
   var selectedId = null;
@@ -132,6 +161,7 @@
   function select(id) {
     selectedId = id;
     panelMessage = '';
+    memberFilter = '';
     draw(keepPosition());
     renderPanel();
     var first = panelHost.querySelector('.side');
@@ -310,6 +340,120 @@
     return el('div', { class: 'side-section' }, [formEl]);
   }
 
+  function memberName(m) {
+    return (m && (m.fullName || m.username)) || 'Unknown member';
+  }
+
+  function avatar(m, size) {
+    var url = m && typeof m.avatar === 'string' && /^https:\/\//.test(m.avatar) ? m.avatar : null;
+    if (url) return el('img', { class: 'avatar avatar-' + size, src: url, alt: '' });
+    return el('span', { class: 'avatar avatar-' + size, 'aria-hidden': 'true', text: CardEdit.initials(m) });
+  }
+
+  function setCardMembers(card, ids) {
+    card.idMembers = ids;
+    card.members = ids.map(function (id) {
+      return source.memberById[id] || { id: id };
+    });
+  }
+
+  function toggleMember(card, memberId) {
+    var before = CardEdit.memberIds(card);
+    var adding = before.indexOf(memberId) === -1;
+    setCardMembers(card, CardEdit.toggleId(before, memberId));
+    panelMessage = '';
+    draw(keepPosition());
+    renderPanel();
+    var path = '/cards/' + encodeURIComponent(card.id) + '/idMembers';
+    var req = adding
+      ? apiRequest('POST', path, { value: memberId })
+      : apiRequest('DELETE', path + '/' + encodeURIComponent(memberId));
+    req.catch(function (err) {
+      setCardMembers(card, before);
+      draw(keepPosition());
+      setMessage(
+        err && err.message === 'not-authorized'
+          ? 'Your Trello connection has expired. Connect again to change members.'
+          : 'Could not update members. Please try again.',
+        true
+      );
+    });
+  }
+
+  var memberFilter = '';
+
+  function membersSection(card) {
+    var assigned = CardEdit.memberIds(card);
+    var children = [el('h3', { class: 'side-label', id: 'side-members', text: 'Members' })];
+    var editable = canEdit && auth.available && auth.authorized;
+
+    if (!editable) {
+      if (!assigned.length) {
+        children.push(el('p', { class: 'side-empty', text: 'No members.' }));
+      } else {
+        children.push(
+          el(
+            'div',
+            { class: 'member-list' },
+            assigned.map(function (id) {
+              var m = source.memberById[id] || { id: id };
+              return el('span', { class: 'member-chip is-selected is-static' }, [avatar(m, 'sm'), el('span', { text: memberName(m) })]);
+            })
+          )
+        );
+      }
+      return el('div', { class: 'side-section' }, children);
+    }
+
+    var people = source.members.slice().sort(function (a, b) {
+      return memberName(a).localeCompare(memberName(b));
+    });
+    if (!people.length) {
+      children.push(el('p', { class: 'side-empty', text: 'This board has no members to assign.' }));
+      return el('div', { class: 'side-section' }, children);
+    }
+
+    var list = el('div', { class: 'member-list', role: 'group', 'aria-labelledby': 'side-members' });
+    function fill() {
+      list.textContent = '';
+      var q = memberFilter.trim().toLowerCase();
+      people
+        .filter(function (m) {
+          return !q || (memberName(m) + ' ' + (m.username || '')).toLowerCase().indexOf(q) !== -1;
+        })
+        .forEach(function (m) {
+          var on = assigned.indexOf(m.id) !== -1;
+          var b = el(
+            'button',
+            {
+              type: 'button',
+              class: 'member-chip' + (on ? ' is-selected' : ''),
+              'aria-pressed': on ? 'true' : 'false',
+              title: (on ? 'Remove ' : 'Assign ') + memberName(m),
+            },
+            [avatar(m, 'sm'), el('span', { text: memberName(m) })]
+          );
+          b.addEventListener('click', function () {
+            toggleMember(card, m.id);
+          });
+          list.appendChild(b);
+        });
+      if (!list.childNodes.length) list.appendChild(el('p', { class: 'side-empty', text: 'No one matches.' }));
+    }
+
+    if (people.length > 8) {
+      var search = el('input', { type: 'search', class: 'member-search', placeholder: 'Find a member…', 'aria-label': 'Find a member', value: memberFilter });
+      search.addEventListener('input', function () {
+        memberFilter = search.value;
+        fill();
+      });
+      children.push(search);
+    }
+    fill();
+    children.push(list);
+    return el('div', { class: 'side-section' }, children);
+  }
+
   function renderPanel() {
     panelHost.textContent = '';
     if (!selectedId || !source) return;
@@ -355,6 +499,7 @@
         el('p', { class: 'side-dates' + (overdue ? ' is-overdue' : ''), text: datesText(card) + (overdue ? ' · Overdue' : '') }),
       ]
         .concat(pickers(card, data))
+        .concat([membersSection(card)])
         .concat([
           body,
           el('p', {
@@ -389,6 +534,9 @@
       t.lists('all'),
       t.get('board', 'shared', statusCat.namesKey, null),
       t.get('board', 'shared', priorityCat.namesKey, null),
+      t.board('members').catch(function () {
+        return { members: [] };
+      }),
     ]).then(function (r) {
       var lists = r[0] || [];
       var cards = [];
@@ -413,11 +561,23 @@
         pairs.forEach(function (p) {
           data[p[0]] = p[1];
         });
+        var members = (r[3] && r[3].members) || [];
+        var memberById = {};
+        members.forEach(function (m) {
+          memberById[m.id] = m;
+        });
+        var cardById = {};
+        cards.forEach(function (c) {
+          cardById[c.id] = c;
+        });
         source = {
           lists: lists,
           data: data,
           statusNames: Categories.names(statusCat, r[1]),
           priorityNames: Categories.names(priorityCat, r[2]),
+          members: members,
+          memberById: memberById,
+          cardById: cardById,
         };
         // First load starts at today; later refreshes keep the current position.
         draw(firstRender ? null : keepPosition());
@@ -581,6 +741,26 @@
     return parts.join(' · ');
   }
 
+  // Up to 3 member initials at the end of a row label, then "+N".
+  function rowAvatars(cardId) {
+    var card = source.cardById[cardId];
+    var ids = card ? CardEdit.memberIds(card) : [];
+    if (!ids.length) return el('span', { class: 'row-avatars is-empty' });
+    var shown = ids.slice(0, 3).map(function (id) {
+      var m = source.memberById[id] || { id: id };
+      var a = avatar(m, 'xs');
+      a.setAttribute('title', memberName(m));
+      return a;
+    });
+    if (ids.length > 3) shown.push(el('span', { class: 'avatar avatar-xs avatar-more', text: '+' + (ids.length - 3) }));
+    var names = ids
+      .map(function (id) {
+        return memberName(source.memberById[id]);
+      })
+      .join(', ');
+    return el('span', { class: 'row-avatars', title: names, 'aria-label': 'Members: ' + names }, shown);
+  }
+
   function cardRow(r, model, dayW) {
     var first = model.range.first;
     var statusColor = colorFor(statusCat, r.status);
@@ -593,6 +773,7 @@
         title: r.priority ? source.priorityNames[r.priority - 1] + ' priority' : 'No priority',
       }),
       el('span', { class: 'label-text', text: r.name }),
+      rowAvatars(r.id),
     ]);
     label.addEventListener('click', function () {
       select(r.id);

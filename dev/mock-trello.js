@@ -72,6 +72,9 @@
           },
         };
       },
+      board: function () {
+        return Promise.resolve({ members: clone(store.members || []) });
+      },
       lists: function () {
         return Promise.resolve(clone(store.lists || []));
       },
@@ -114,7 +117,46 @@
 
   // Fake Trello REST API: PUT https://api.trello.com/1/cards/:id updates the mock board.
   var realFetch = window.fetch ? window.fetch.bind(window) : null;
+  function findCard(id) {
+    var card = null;
+    (store.lists || []).forEach(function (l) {
+      (l.cards || []).forEach(function (c) {
+        if (c.id === id) card = c;
+      });
+    });
+    return card;
+  }
+
   window.fetch = function (url, opts) {
+    // Members: POST /1/cards/:id/idMembers  and  DELETE /1/cards/:id/idMembers/:memberId
+    var mm = /^https:\/\/api\.trello\.com\/1\/cards\/([^/?]+)\/idMembers(?:\/([^/?]+))?$/.exec(String(url));
+    if (mm && opts) {
+      var auth = (opts.headers && opts.headers.Authorization) || '';
+      store.lastApiCall = { method: opts.method, url: String(url), auth: auth, body: opts.body ? JSON.parse(opts.body) : null };
+      var reply = function (status, data) {
+        return Promise.resolve(new Response(JSON.stringify(data), { status: status, headers: { 'Content-Type': 'application/json' } }));
+      };
+      if (store.restFail) return reply(500, { message: 'mock failure' });
+      if (auth.indexOf('oauth_token="mock-token"') === -1) return reply(401, { message: 'invalid token' });
+      var mc = findCard(decodeURIComponent(mm[1]));
+      if (!mc) return reply(404, { message: 'not found' });
+      var ids = mc.idMembers ? mc.idMembers.slice() : [];
+      if (opts.method === 'POST' && !mm[2]) {
+        var add = JSON.parse(opts.body || '{}').value;
+        if (ids.indexOf(add) === -1) ids.push(add);
+      } else if (opts.method === 'DELETE' && mm[2]) {
+        ids = ids.filter(function (x) { return x !== decodeURIComponent(mm[2]); });
+      } else {
+        return reply(400, { message: 'bad request' });
+      }
+      mc.idMembers = ids;
+      mc.members = ids.map(function (id) {
+        return (store.members || []).filter(function (x) { return x.id === id; })[0] || { id: id };
+      });
+      setTimeout(notify, 0);
+      return reply(200, ids);
+    }
+
     var m = /^https:\/\/api\.trello\.com\/1\/cards\/([^/?]+)$/.exec(String(url));
     if (!m || !opts || opts.method !== 'PUT') return realFetch(url, opts);
     var body = JSON.parse(opts.body || '{}');

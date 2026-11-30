@@ -191,6 +191,32 @@
             ],
           },
         ];
+        // Board members (9, so the panel shows its search box) and some assignees.
+        store.members = [
+          { id: 'm1', fullName: 'Ana López', username: 'ana' },
+          { id: 'm2', fullName: 'Ben Okafor', username: 'ben' },
+          { id: 'm3', fullName: 'Chloé Martin', username: 'chloe' },
+          { id: 'm4', fullName: 'Dev Patel', username: 'dev' },
+          { id: 'm5', fullName: 'Elif Kaya', username: 'elif' },
+          { id: 'm6', fullName: 'Felix Wagner', username: 'felix' },
+          { id: 'm7', fullName: 'Grace Kim', username: 'grace' },
+          { id: 'm8', fullName: 'Hugo Silva', username: 'hugo' },
+          { id: 'm9', fullName: 'Ines Duarte', username: 'ines' },
+        ];
+        function assign(cardId, ids) {
+          store.lists.forEach(function (l) {
+            l.cards.forEach(function (c) {
+              if (c.id === cardId) {
+                c.idMembers = ids;
+                c.members = ids.map(function (id) { return store.members.filter(function (m) { return m.id === id; })[0]; });
+              }
+            });
+          });
+        }
+        assign('c1', ['m1', 'm3']);
+        assign('c7', ['m2', 'm4', 'm5', 'm6']);
+        assign('c8', ['m7']);
+
         store.data.c7 = { priority: 1, status: 2 };
         store.data.c8 = { priority: 2, status: 3 };
         store.data.c9 = { priority: 3, status: 1 };

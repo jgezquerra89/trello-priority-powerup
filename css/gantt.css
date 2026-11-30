@@ -8,6 +8,8 @@
   --bar-none: #b3b9c4;
   --today: #c9372c;
   --selected-bg: #e9f2ff;
+  --avatar-bg: #dfd8fd;
+  --avatar-text: #352c63;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -20,6 +22,8 @@
     --bar-none: #596773;
     --today: #f87168;
     --selected-bg: #1c2b41;
+    --avatar-bg: #352c63;
+    --avatar-text: #dfd8fd;
   }
 }
 
@@ -32,6 +36,8 @@
   --bar-none: #596773;
   --today: #f87168;
   --selected-bg: #1c2b41;
+  --avatar-bg: #352c63;
+  --avatar-text: #dfd8fd;
 }
 
 html,
@@ -803,4 +809,105 @@ button.side-open {
 
 button.side-open:hover {
   background: var(--btn-hover);
+}
+
+/* ---------- members ---------- */
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 50%;
+  background: var(--avatar-bg);
+  color: var(--avatar-text);
+  font-weight: 600;
+  line-height: 1;
+  object-fit: cover;
+}
+
+.avatar-sm {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+
+.avatar-xs {
+  width: 20px;
+  height: 20px;
+  font-size: 9px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.avatar-more {
+  background: var(--btn-bg);
+  color: var(--muted);
+}
+
+.row-avatars {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+  padding-left: 6px;
+}
+
+.row-avatars .avatar + .avatar {
+  margin-left: -5px;
+}
+
+.member-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 180px;
+  overflow: auto;
+}
+
+.member-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  min-height: 32px;
+  padding: 0 10px 0 4px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+button.member-chip:hover {
+  background: var(--btn-hover);
+}
+
+.member-chip.is-selected {
+  border-color: var(--accent);
+  background: var(--selected-bg);
+  color: var(--text);
+}
+
+.member-chip.is-static {
+  cursor: default;
+}
+
+button.member-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.member-search {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--input-border);
+  border-radius: 3px;
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  box-shadow: none;
 }

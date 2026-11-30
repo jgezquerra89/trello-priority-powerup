@@ -31,14 +31,15 @@ Click **Gantt** in the board header. Every card on the board with dates becomes 
 - **Due date only:** a diamond on the due date. **Start date only:** a ring on the start date.
 - **Done** (Status = Done, or the due date ticked complete): faded, with the name struck through. **Hide done** removes them.
 - **Overdue** (due date passed, not done): red outline.
-- The dot before each card name is its Priority color, and a red line marks today.
+- The dot before each card name is its Priority color, and the initials after it are the card's members (up to 3, then "+N"). A red line marks today.
 - **Days / Weeks / Months** zoom, plus **Today** to jump back. Zoom and Hide done are remembered per browser.
 - Click a bar or a card name to open a **side panel** (cards with no dates are listed under the chart and open it too):
   - One-click **Status** and **Priority** pickers that save immediately.
+  - **Members:** every board member as a chip. Click to assign or unassign; it saves immediately. Boards with more than 8 members get a search box.
   - An edit form for the card's **name, start date, due date and description**. Click **Save changes** (or press Ctrl/⌘+Enter in the description). Unsaved edits are kept if you close the panel or a save fails, and the title shows a • until they're saved.
   - **Open card** jumps to the full card. **Esc** closes the panel.
 
-Editing name, dates and description uses Trello's API, so it needs the one-time setup below. Each person also clicks **Connect to Trello** in the panel once. Until then, the panel shows the description read-only.
+Editing name, dates, description and members uses Trello's API, so it needs the one-time setup below. Each person also clicks **Connect to Trello** in the panel once. Until then, the panel shows the description read-only.
 
 ### Turning on editing (one-time API key)
 
@@ -99,7 +100,7 @@ Then open <http://localhost:8791/dev/preview.html>. It's a fake Trello board tha
 | `settings.html`, `js/settings.js` | Board settings popup for renaming options |
 | `gantt.html`, `js/gantt.js`, `css/gantt.css` | Full-screen Gantt view and its side panel, opened from the board button |
 | `js/gantt-model.js` | Turns lists and card dates into timeline rows (no Trello code) |
-| `js/card-edit.js` | Side-panel form logic: date conversion, validation, changed fields (no Trello code) |
+| `js/card-edit.js` | Side-panel logic: date conversion, validation, changed fields, member initials and toggling (no Trello code) |
 | `js/config.js` | Power-Up settings: the Trello API key for editing from the Gantt view |
 | `js/categories.js` | Categories, options, names, badges, sorting (no Trello code) |
 | `js/ui.js`, `css/powerup.css` | Shared helpers and styles for the settings popup and Gantt view |

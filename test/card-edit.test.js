@@ -58,3 +58,23 @@ test('isDirty compares a form against the card', () => {
   assert.equal(E.isDirty(card, E.formFromCard(card)), false);
   assert.equal(E.isDirty(card, Object.assign(E.formFromCard(card), { desc: 'x' })), true);
 });
+
+test('initials uses the first letters of the first and last names', () => {
+  assert.equal(E.initials({ fullName: 'Ana María López' }), 'AL');
+  assert.equal(E.initials({ fullName: 'jorge' }), 'J');
+  assert.equal(E.initials({ fullName: '  ', username: 'sam99' }), 'S');
+  assert.equal(E.initials({ initials: 'XY', fullName: 'Ignored Name' }), 'XY');
+  assert.equal(E.initials({}), '?');
+});
+
+test('memberIds reads idMembers, or the ids of a members list', () => {
+  assert.deepEqual(E.memberIds({ idMembers: ['a', 'b'] }), ['a', 'b']);
+  assert.deepEqual(E.memberIds({ members: [{ id: 'x' }, { id: 'y' }] }), ['x', 'y']);
+  assert.deepEqual(E.memberIds({}), []);
+});
+
+test('toggleId adds or removes one id without touching the rest', () => {
+  assert.deepEqual(E.toggleId(['a', 'b'], 'c'), ['a', 'b', 'c']);
+  assert.deepEqual(E.toggleId(['a', 'b', 'c'], 'b'), ['a', 'c']);
+  assert.deepEqual(E.toggleId([], 'a'), ['a']);
+});

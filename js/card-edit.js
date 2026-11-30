@@ -73,7 +73,42 @@
     return Object.keys(changes(card, form)).length > 0;
   }
 
+  // ---------- members ----------
+
+  // "Ana María López" -> "AL". Uses Trello's own initials when present.
+  function initials(member) {
+    if (member && member.initials) return String(member.initials).toUpperCase();
+    var name = String((member && member.fullName) || '').trim();
+    if (!name) name = String((member && member.username) || '').trim();
+    if (!name) return '?';
+    var words = name.split(/\s+/);
+    var first = words[0].charAt(0);
+    var last = words.length > 1 ? words[words.length - 1].charAt(0) : '';
+    return (first + last).toUpperCase();
+  }
+
+  function memberIds(card) {
+    if (Array.isArray(card.idMembers)) return card.idMembers.slice();
+    if (Array.isArray(card.members)) {
+      return card.members.map(function (m) {
+        return m.id;
+      });
+    }
+    return [];
+  }
+
+  function toggleId(ids, id) {
+    return ids.indexOf(id) === -1
+      ? ids.concat([id])
+      : ids.filter(function (x) {
+          return x !== id;
+        });
+  }
+
   var CardEdit = {
+    initials: initials,
+    memberIds: memberIds,
+    toggleId: toggleId,
     toInputDate: toInputDate,
     fromInputDate: fromInputDate,
     formFromCard: formFromCard,
