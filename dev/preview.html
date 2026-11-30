@@ -67,7 +67,20 @@
       .panel .section-title img { width: 20px; }
       iframe { width: 100%; border: 0; display: block; height: 84px; }
       .popup { width: 304px; max-width: 100%; }
-      .popup[hidden] { display: none; }
+      .detail-row { display: flex; flex-wrap: wrap; gap: 16px; margin: 16px 0; }
+      .detail { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+      .detail button, .detail .fake { font: inherit; font-size: 14px; font-weight: 500; padding: 6px 12px; border-radius: 3px; border: 0; background: rgba(9,30,66,.06); color: var(--text); cursor: pointer; text-align: left; }
+      .detail .fake { cursor: default; }
+      .detail button.red { background: #c9372c; color: #fff; } .detail button.orange { background: #c25100; color: #fff; }
+      .detail button.yellow { background: #946f00; color: #fff; } .detail button.blue { background: #0c66e4; color: #fff; }
+      .detail button.light-gray { background: #758195; color: #fff; } .detail button.sky { background: #227d9b; color: #fff; }
+      .detail button.purple { background: #6e5dc6; color: #fff; } .detail button.green { background: #1f845a; color: #fff; }
+      .detail span.static { font-size: 14px; font-weight: 500; padding: 6px 12px; border-radius: 3px; background: rgba(9,30,66,.06); color: var(--text); }
+      .fake-desc { color: var(--muted); font-size: 13px; border-top: 1px solid rgba(9,30,66,.1); padding-top: 12px; }
+      .fake-desc strong { color: var(--text); }
+      .menu button { display: block; width: 100%; text-align: left; font: inherit; padding: 8px 12px; border: 0; background: none; color: var(--text); cursor: pointer; border-radius: 3px; }
+      .menu button:hover { background: rgba(9,30,66,.08); }
+      .popup[hidden], .popup iframe[hidden] { display: none; }
       .note { color: var(--muted); font-size: 12px; margin-top: 12px; }
       .modal { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: rgba(9,30,66,.55); padding: 24px; }
       .modal[hidden] { display: none; }
@@ -99,13 +112,14 @@
       </section>
       <section class="panel" aria-label="Card back">
         <h2 id="card-title"></h2>
-        <div class="section-title"><img id="section-icon" alt="" /> <span id="section-name"></span></div>
-        <iframe id="section" title="Priority and status section"></iframe>
+        <div class="detail-row" id="detail-row"></div>
+        <div class="fake-desc"><strong>Description</strong><p>Trello's own description area comes after the top row.</p></div>
         <p class="note">Click a card on the left to open its back. This page fakes Trello so the real Power-Up code can be tried locally.</p>
       </section>
       <section class="panel popup" id="popup" aria-label="Settings popup" hidden>
         <h2 id="popup-title"></h2>
         <iframe id="popup-frame" title="Settings"></iframe>
+        <div class="menu" id="popup-menu" role="menu"></div>
       </section>
     </main>
     <div class="modal" id="modal" hidden>
@@ -183,7 +197,8 @@
         store.data.c10 = { priority: 3, status: 4 };
 
         var cardsEl = document.getElementById('cards');
-        var frame = document.getElementById('section');
+        var detailRow = document.getElementById('detail-row');
+        var popupMenu = document.getElementById('popup-menu');
         var popup = document.getElementById('popup');
         var popupFrame = document.getElementById('popup-frame');
 
@@ -224,22 +239,62 @@
           store.listeners = [];
           var card = cards.filter(function (c) { return c.id === id; })[0];
           document.getElementById('card-title').textContent = card.name;
-          var section = caps['card-back-section'](mock.makeT(id));
-          document.getElementById('section-name').textContent = section.title;
-          document.getElementById('section-icon').src = section.icon;
-          frame.src = new URL('./section-frame.html', location.href).href + '?card=' + id + '&r=' + Date.now();
           drawCards();
+          drawDetail();
+        }
+
+        // Top row of the card back: a fake Dates item, then the Power-Up's detail badges.
+        function drawDetail() {
+          var id = store.activeCard;
+          caps['card-detail-badges'](mock.makeT(id)).then(function (badges) {
+            detailRow.textContent = '';
+            var dates = document.createElement('div');
+            dates.className = 'detail';
+            dates.innerHTML = '<span>Dates</span><span class="static">Nov 23 – Dec 8</span>';
+            detailRow.appendChild(dates);
+            badges.forEach(function (b) {
+              var wrap = document.createElement('div');
+              wrap.className = 'detail';
+              var title = document.createElement('span');
+              title.textContent = b.title;
+              var btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = b.color || '';
+              btn.textContent = b.text;
+              if (b.callback) btn.addEventListener('click', function () { b.callback(mock.makeT(id)); });
+              else btn.disabled = true;
+              wrap.appendChild(title);
+              wrap.appendChild(btn);
+              detailRow.appendChild(wrap);
+            });
+          });
         }
 
         store.onPopup = function (opts) {
           document.getElementById('popup-title').textContent = opts.title;
-          popupFrame.style.height = opts.height + 'px';
-          popupFrame.src = new URL('./settings-frame.html', location.href).href + '?r=' + Date.now();
+          popupMenu.textContent = '';
+          if (opts.items) {
+            // Trello list popup: one button per item.
+            popupFrame.hidden = true;
+            opts.items.forEach(function (item) {
+              var b = document.createElement('button');
+              b.type = 'button';
+              b.setAttribute('role', 'menuitem');
+              b.textContent = item.text;
+              b.addEventListener('click', function () { item.callback(mock.makeT(store.activeCard)); });
+              popupMenu.appendChild(b);
+            });
+          } else {
+            popupFrame.hidden = false;
+            popupFrame.style.height = opts.height + 'px';
+            popupFrame.src = new URL('./settings-frame.html', location.href).href + '?r=' + Date.now();
+          }
           popup.hidden = false;
         };
         store.onClosePopup = function () {
           popup.hidden = true;
           popupFrame.src = 'about:blank';
+          popupMenu.textContent = '';
         };
 
         document.getElementById('settings').addEventListener('click', function () {
@@ -305,7 +360,7 @@
           }
         };
 
-        store.onChange = drawCards;
+        store.onChange = function () { drawCards(); drawDetail(); };
         openCard('c1');
       })();
     </script>

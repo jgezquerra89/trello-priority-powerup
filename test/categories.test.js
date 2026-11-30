@@ -95,6 +95,25 @@ test('sortIds orders by level, unset last, ties keep list order', () => {
   assert.deepEqual(C.sortIds(priority, [{ id: 'x', level: 5 }, { id: 'y', level: 1 }]), ['y', 'x']);
 });
 
+test('options lists every level with the current one marked, plus a clear option when set', () => {
+  assert.deepEqual(C.options(status, 2, ['', 'Doing']), [
+    { value: 1, text: 'Not started', color: 'light-gray', selected: false },
+    { value: 2, text: 'Doing', color: 'sky', selected: true },
+    { value: 3, text: 'Review', color: 'purple', selected: false },
+    { value: 4, text: 'Done', color: 'green', selected: false },
+    { value: null, text: 'Clear status', color: null, selected: false },
+  ]);
+  const unset = C.options(priority, null);
+  assert.equal(unset.length, 5);
+  assert.ok(unset.every((o) => !o.selected && o.value !== null));
+});
+
+test('detailBadge shows the value, or a prompt when unset', () => {
+  assert.deepEqual(C.detailBadge(priority, 1), { title: 'Priority', text: 'Highest', color: 'red' });
+  assert.deepEqual(C.detailBadge(status, 3, ['', '', 'QA']), { title: 'Status', text: 'QA', color: 'purple' });
+  assert.deepEqual(C.detailBadge(status, null), { title: 'Status', text: 'Not set', color: null });
+});
+
 test('get returns undefined for unknown categories', () => {
   assert.equal(C.get('nope'), undefined);
 });

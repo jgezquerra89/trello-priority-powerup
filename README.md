@@ -2,7 +2,7 @@
 
 Gives every Trello card a **priority** and a **status**, shows them on the card, and sorts lists by either.
 
-- **Back of the card:** a "Priority & Status" section with one row of one-click options for each. Clicking the selected option again clears it.
+- **Back of the card:** **Priority** and **Status** badges in the top area, next to Members, Labels and Dates. Clicking one opens a dropdown to change or clear it.
 - **Front of the card:** a colored badge for each one that's set. Cards with neither get no badge.
 - **List menu:** Sort By… → **Priority (highest first)** or **Status (Not started → Done)**. Unset cards go last, and tied cards keep their current order.
 - **Board settings:** rename any option for each board.
@@ -33,9 +33,9 @@ Click **Gantt** in the board header. Every card on the board with dates becomes 
 - **Overdue** (due date passed, not done): red outline.
 - The dot before each card name is its Priority color, and a red line marks today.
 - **Days / Weeks / Months** zoom, plus **Today** to jump back. Zoom and Hide done are remembered per browser.
-- Click a bar or a card name to open the card. Cards with no dates are listed under the chart.
+- Click a bar or a card name to open a **side panel**: the card's list and dates, plus one-click **Status** and **Priority** pickers that save immediately. **Open card** jumps to the card, and **Esc** closes the panel. Cards with no dates are listed under the chart and open the same panel.
 
-The view is read-only: change dates on the card itself and the chart updates. It shows the current board only, and archived cards are left out.
+Dates, names and descriptions are changed on the card itself; the chart updates when they change. It shows the current board only, and archived cards are left out.
 
 ## Install it for your workspace
 
@@ -60,9 +60,11 @@ Check that `https://<your-host>/index.html` loads. It shows a blank page, which 
 3. Open the **Capabilities** tab and turn on:
    - `board-buttons`
    - `card-badges`
-   - `card-back-section`
+   - `card-detail-badges`
    - `list-sorters`
    - `show-settings`
+
+   `card-back-section` is no longer used; leave it off.
 4. Optionally, under **Basic information**, set the icon to `https://<your-host>/img/icon.svg`.
 
 ### 3. Turn it on for a board
@@ -82,13 +84,12 @@ Then open <http://localhost:8791/dev/preview.html>. It's a fake Trello board tha
 
 | Path | What it is |
 |------|------------|
-| `index.html`, `js/client.js` | Connector Trello loads in the background: badges, card-back section, list sorters, settings |
-| `section.html`, `js/section.js` | The priority and status picker on the back of a card |
+| `index.html`, `js/client.js` | Connector Trello loads in the background: board button, card badges, card-back badges with dropdowns, list sorters, settings |
 | `settings.html`, `js/settings.js` | Board settings popup for renaming options |
-| `gantt.html`, `js/gantt.js`, `css/gantt.css` | Full-screen Gantt view opened from the board button |
+| `gantt.html`, `js/gantt.js`, `css/gantt.css` | Full-screen Gantt view and its side panel, opened from the board button |
 | `js/gantt-model.js` | Turns lists and card dates into timeline rows (no Trello code) |
 | `js/categories.js` | Categories, options, names, badges, sorting (no Trello code) |
-| `js/ui.js`, `css/powerup.css` | Shared helpers and styles for the two iframes |
+| `js/ui.js`, `css/powerup.css` | Shared helpers and styles for the settings popup and Gantt view |
 | `img/` | Icons |
 | `test/` | Unit tests for `js/categories.js` and `js/gantt-model.js` |
 | `dev/` | Local preview only: mock Trello, preview board, static server |

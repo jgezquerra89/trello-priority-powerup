@@ -77,6 +77,26 @@
     return { text: names(category, custom)[level - 1], color: category.levels[level - 1].color };
   }
 
+  // Choices for a picker/dropdown: every level (current one marked), plus
+  // "Clear <category>" when something is set.
+  function options(category, level, custom) {
+    var shown = names(category, custom);
+    var current = isLevel(category, level) ? level : null;
+    var out = category.levels.map(function (l, i) {
+      return { value: l.value, text: shown[i], color: l.color, selected: l.value === current };
+    });
+    if (current !== null) {
+      out.push({ value: null, text: 'Clear ' + category.label.toLowerCase(), color: null, selected: false });
+    }
+    return out;
+  }
+
+  // Badge for the top of the card back, next to Members/Labels/Dates.
+  function detailBadge(category, level, custom) {
+    var b = badge(category, level, custom);
+    return { title: category.label, text: b ? b.text : 'Not set', color: b ? b.color : null };
+  }
+
   // cards: [{ id, level }] in current list order. Lowest level number first,
   // unset last, ties keep their current order.
   function sortIds(category, cards) {
@@ -101,6 +121,8 @@
     names: names,
     cleanNames: cleanNames,
     badge: badge,
+    options: options,
+    detailBadge: detailBadge,
     sortIds: sortIds,
   };
 

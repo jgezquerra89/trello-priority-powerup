@@ -1,6 +1,6 @@
 /*
  * Development-only stand-in for Trello's Power-Up client library.
- * Lets dev/preview.html exercise js/client.js and js/section.js locally.
+ * Lets dev/preview.html exercise js/client.js, js/settings.js and js/gantt.js locally.
  * Never loaded by the real Power-Up.
  */
 (function () {

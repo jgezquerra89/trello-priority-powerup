@@ -8,7 +8,23 @@
   function iconUrl(name) {
     return new URL('../img/' + name + '.svg', BASE).href;
   }
-  var ICON = iconUrl('icon');
+  // Items for Trello's dropdown popup; picking one saves it on the card.
+  function menuItems(category, level, custom) {
+    return Categories.options(category, level, custom).map(function (o) {
+      return {
+        text: (o.selected ? '✓ ' : '') + o.text,
+        callback: function (t) {
+          var write =
+            o.value === null
+              ? t.remove('card', 'shared', category.cardKey)
+              : t.set('card', 'shared', category.cardKey, o.value);
+          return write.then(function () {
+            return t.closePopup();
+          });
+        },
+      };
+    });
+  }
 
   function getLevel(t, category, scope) {
     return t.get(scope || 'card', 'shared', category.cardKey, null);
@@ -51,17 +67,32 @@
       });
     },
 
-    // Back of the card: one row of one-click options per category.
-    'card-back-section': function (t) {
-      return {
-        title: 'Priority & Status',
-        icon: ICON,
-        content: {
-          type: 'iframe',
-          url: t.signUrl('./section.html'),
-          height: 84,
-        },
-      };
+    // Back of the card, top area next to Members/Labels/Dates: one badge per
+    // category. Clicking it opens Trello's own dropdown to change the value.
+    'card-detail-badges': function (t) {
+      var canEdit = true;
+      try {
+        if (typeof t.memberCanWriteToModel === 'function') canEdit = t.memberCanWriteToModel('card') !== false;
+      } catch (e) {
+        canEdit = true;
+      }
+      return Promise.all(
+        Categories.CATEGORIES.map(function (category) {
+          return Promise.all([getLevel(t, category), getNames(t, category)]).then(function (r) {
+            var level = r[0];
+            var custom = r[1];
+            var b = Categories.detailBadge(category, level, custom);
+            var out = { title: b.title, text: b.text };
+            if (b.color) out.color = b.color;
+            if (canEdit) {
+              out.callback = function (t) {
+                return t.popup({ title: category.label, items: menuItems(category, level, custom) });
+              };
+            }
+            return out;
+          });
+        })
+      );
     },
 
     // List menu > Sort By... > one option per category.

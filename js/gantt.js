@@ -48,6 +48,130 @@
     if (typeof t.showCard === 'function') t.showCard(id);
   }
 
+  // ---------- side panel: view a card and change its priority/status ----------
+
+  var selectedId = null;
+  var canEdit = UI.canWrite(t, 'board');
+  var panelMessage = '';
+
+  function select(id) {
+    selectedId = id;
+    panelMessage = '';
+    draw(keepPosition());
+  }
+
+  function findCard(id) {
+    var found = null;
+    (source.lists || []).forEach(function (l) {
+      (l.cards || []).forEach(function (c) {
+        if (c.id === id && !c.closed) found = { card: c, list: l };
+      });
+    });
+    return found;
+  }
+
+  function setValue(cardId, category, value) {
+    if (!canEdit) return;
+    var d = (source.data[cardId] = source.data[cardId] || {});
+    if (value === null) delete d[category.cardKey];
+    else d[category.cardKey] = value;
+    panelMessage = '';
+    draw(keepPosition());
+    var write =
+      value === null
+        ? t.remove(cardId, 'shared', category.cardKey)
+        : t.set(cardId, 'shared', category.cardKey, value);
+    write.catch(function () {
+      panelMessage = 'Could not save. Only workspace members can change this.';
+      load();
+    });
+  }
+
+  function datesText(card) {
+    var s = GanttModel.toDay(card.start);
+    var d = GanttModel.toDay(card.due);
+    if (s === null && d === null) return 'No start or due date';
+    var parts = [];
+    if (s !== null) parts.push('Start ' + fmt(s));
+    if (d !== null) parts.push('Due ' + fmt(d));
+    if (s !== null && d !== null) parts.push(Math.abs(d - s) + 1 + ' days');
+    return parts.join(' · ');
+  }
+
+  function sidePanel() {
+    if (!selectedId) return null;
+    var found = findCard(selectedId);
+    if (!found) {
+      selectedId = null;
+      return null;
+    }
+    var card = found.card;
+    var data = source.data[card.id] || {};
+    var dueDay = GanttModel.toDay(card.due);
+    var done = data[statusCat.cardKey] === statusCat.levels.length || card.dueComplete === true;
+    var overdue = !done && dueDay !== null && dueDay < GanttModel.dayOf(new Date());
+
+    var close = el('button', { type: 'button', class: 'side-close', 'aria-label': 'Close panel', title: 'Close (Esc)', text: '×' });
+    close.addEventListener('click', function () {
+      select(null);
+    });
+
+    var sections = [statusCat, priorityCat].map(function (c) {
+      var namesFor = c === statusCat ? source.statusNames : source.priorityNames;
+      var buttons = Categories.options(c, data[c.cardKey], namesFor)
+        .filter(function (o) {
+          return o.value !== null;
+        })
+        .map(function (o) {
+          var b = el(
+            'button',
+            {
+              type: 'button',
+              class: 'level c-' + o.color + (o.selected ? ' is-selected' : ''),
+              'aria-pressed': o.selected ? 'true' : 'false',
+              title: o.selected ? 'Click again to clear' : 'Set ' + c.label.toLowerCase() + ' to ' + o.text,
+            },
+            [el('span', { class: 'dot', 'aria-hidden': 'true' }), el('span', { text: o.text })]
+          );
+          if (!canEdit) b.disabled = true;
+          b.addEventListener('click', function () {
+            setValue(card.id, c, o.selected ? null : o.value);
+          });
+          return b;
+        });
+      return el('div', { class: 'side-section' }, [
+        el('h3', { class: 'side-label', id: 'side-' + c.key, text: c.label }),
+        el('div', { class: 'levels', role: 'group', 'aria-labelledby': 'side-' + c.key }, buttons),
+      ]);
+    });
+
+    var open = el('button', { type: 'button', class: 'mod-primary side-open', text: 'Open card' });
+    open.addEventListener('click', function () {
+      openCard(card.id);
+    });
+
+    return el('aside', { class: 'side', 'aria-label': 'Card details' }, [
+      el('div', { class: 'side-head' }, [el('h2', { class: 'side-title', text: card.name }), close]),
+      el('p', { class: 'side-meta', text: 'In list: ' + found.list.name }),
+      el('p', { class: 'side-dates' + (overdue ? ' is-overdue' : ''), text: datesText(card) + (overdue ? ' · Overdue' : '') }),
+    ]
+      .concat(sections)
+      .concat([
+        el('p', {
+          class: 'message',
+          text: panelMessage || (canEdit ? '' : 'View only: workspace members can change these.'),
+        }),
+        el('div', { class: 'side-actions' }, [
+          open,
+          el('span', { class: 'side-hint', text: 'Dates, name and description are edited on the card.' }),
+        ]),
+      ]));
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && selectedId) select(null);
+  });
+
   function colorFor(cat, level) {
     return level ? cat.levels[level - 1].color : null;
   }
@@ -264,7 +388,7 @@
       el('span', { class: 'label-text', text: r.name }),
     ]);
     label.addEventListener('click', function () {
-      openCard(r.id);
+      select(r.id);
     });
 
     var left = (r.startDay - first) * dayW;
@@ -290,10 +414,10 @@
       });
     }
     mark.addEventListener('click', function () {
-      openCard(r.id);
+      select(r.id);
     });
 
-    return el('div', { class: 'row' + (r.done ? ' row-done' : '') }, [
+    return el('div', { class: 'row' + (r.done ? ' row-done' : '') + (r.id === selectedId ? ' is-selected' : '') }, [
       label,
       el('div', { class: 'track', style: 'width:' + (model.range.last - first + 1) * dayW + 'px' }, [mark]),
     ]);
@@ -302,12 +426,12 @@
   function unscheduledTray(model) {
     if (!model.unscheduled.length) return null;
     var items = model.unscheduled.map(function (r) {
-      var b = el('button', { type: 'button', class: 'chip', title: 'Open card' }, [
+      var b = el('button', { type: 'button', class: 'chip' + (r.id === selectedId ? ' is-selected' : ''), title: 'Show details' }, [
         el('span', { class: 'chip-list', text: r.listName }),
         el('span', { text: r.name }),
       ]);
       b.addEventListener('click', function () {
-        openCard(r.id);
+        select(r.id);
       });
       return b;
     });
@@ -359,7 +483,11 @@
     current = { model: model, dayW: dayW };
     var totalW = LABEL_W + (model.range.last - model.range.first + 1) * dayW;
 
+    var prevTop = scroller ? scroller.scrollTop : 0;
+    var prevTray = root.querySelector('details.tray');
+    var trayOpen = prevTray ? prevTray.open : false;
     root.textContent = '';
+    scroller = null;
     root.appendChild(toolbar(model));
 
     if (!model.groups.length) {
@@ -404,10 +532,17 @@
         var x = (centerOn - model.range.first) * dayW - (scroller.clientWidth - LABEL_W) / 2;
         scroller.scrollLeft = Math.max(0, x);
       }
+      scroller.scrollTop = prevTop;
     }
 
     var tray = unscheduledTray(model);
-    if (tray) root.appendChild(tray);
+    if (tray) {
+      tray.open = trayOpen;
+      root.appendChild(tray);
+    }
+
+    var panel = sidePanel();
+    if (panel) root.appendChild(panel);
   }
 
   root.appendChild(el('p', { class: 'loading', text: 'Loading cards…' }));
