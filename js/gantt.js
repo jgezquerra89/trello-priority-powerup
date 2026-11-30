@@ -1,8 +1,9 @@
-/* global TrelloPowerUp, Categories, GanttModel, UI */
+/* global TrelloPowerUp, Categories, GanttModel, CardEdit, UI */
 (function () {
   'use strict';
 
-  var t = TrelloPowerUp.iframe();
+  var CONFIG = window.POWERUP_CONFIG || {};
+  var t = TrelloPowerUp.iframe(CONFIG.appKey ? { appKey: CONFIG.appKey, appName: CONFIG.appName } : undefined);
   var el = UI.el;
   var root = document.getElementById('gantt');
 
@@ -48,16 +49,91 @@
     if (typeof t.showCard === 'function') t.showCard(id);
   }
 
-  // ---------- side panel: view a card and change its priority/status ----------
+  // ---------- Trello API: edit card name, dates and description ----------
+  // Needs CONFIG.appKey, and each person authorizing once ("Connect to Trello").
+
+  var auth = {
+    available: !!CONFIG.appKey && typeof t.getRestApi === 'function',
+    authorized: false,
+  };
+
+  function checkAuth() {
+    if (!auth.available) return Promise.resolve();
+    return t
+      .getRestApi()
+      .isAuthorized()
+      .then(
+        function (yes) {
+          auth.authorized = !!yes;
+        },
+        function () {
+          auth.authorized = false;
+        }
+      );
+  }
+
+  function connect() {
+    t.getRestApi()
+      .authorize({ scope: 'read,write', expiration: 'never' })
+      .then(
+        function () {
+          auth.authorized = true;
+          setMessage('', false);
+        },
+        function () {
+          setMessage('Connection was cancelled or blocked by the browser. Please try again.', true);
+        }
+      );
+  }
+
+  // PUT /1/cards/:id. Key and token go in the request body, not the URL.
+  function updateCard(cardId, fields) {
+    return t
+      .getRestApi()
+      .getToken()
+      .then(function (token) {
+        if (!token) throw new Error('not-authorized');
+        var body = Object.assign({ key: CONFIG.appKey, token: token }, fields);
+        return fetch('https://api.trello.com/1/cards/' + encodeURIComponent(cardId), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+      })
+      .then(function (res) {
+        if (res.status === 401) {
+          auth.authorized = false;
+          throw new Error('not-authorized');
+        }
+        if (!res.ok) throw new Error('http-' + res.status);
+        return res.json();
+      });
+  }
+
+  // ---------- side panel ----------
 
   var selectedId = null;
   var canEdit = UI.canWrite(t, 'board');
   var panelMessage = '';
+  var panelError = false;
+  var drafts = {}; // cardId -> unsaved form values
+  var saving = false;
+  var panelHost = document.createElement('div');
+  document.body.appendChild(panelHost);
+
+  function setMessage(text, isError) {
+    panelMessage = text;
+    panelError = !!isError;
+    renderPanel();
+  }
 
   function select(id) {
     selectedId = id;
     panelMessage = '';
     draw(keepPosition());
+    renderPanel();
+    var first = panelHost.querySelector('.side');
+    if (first) first.focus();
   }
 
   function findCard(id) {
@@ -77,12 +153,13 @@
     else d[category.cardKey] = value;
     panelMessage = '';
     draw(keepPosition());
+    renderPanel();
     var write =
       value === null
         ? t.remove(cardId, 'shared', category.cardKey)
         : t.set(cardId, 'shared', category.cardKey, value);
     write.catch(function () {
-      panelMessage = 'Could not save. Only workspace members can change this.';
+      setMessage('Could not save. Only workspace members can change this.', true);
       load();
     });
   }
@@ -98,25 +175,8 @@
     return parts.join(' · ');
   }
 
-  function sidePanel() {
-    if (!selectedId) return null;
-    var found = findCard(selectedId);
-    if (!found) {
-      selectedId = null;
-      return null;
-    }
-    var card = found.card;
-    var data = source.data[card.id] || {};
-    var dueDay = GanttModel.toDay(card.due);
-    var done = data[statusCat.cardKey] === statusCat.levels.length || card.dueComplete === true;
-    var overdue = !done && dueDay !== null && dueDay < GanttModel.dayOf(new Date());
-
-    var close = el('button', { type: 'button', class: 'side-close', 'aria-label': 'Close panel', title: 'Close (Esc)', text: '×' });
-    close.addEventListener('click', function () {
-      select(null);
-    });
-
-    var sections = [statusCat, priorityCat].map(function (c) {
+  function pickers(card, data) {
+    return [statusCat, priorityCat].map(function (c) {
       var namesFor = c === statusCat ? source.statusNames : source.priorityNames;
       var buttons = Categories.options(c, data[c.cardKey], namesFor)
         .filter(function (o) {
@@ -144,28 +204,172 @@
         el('div', { class: 'levels', role: 'group', 'aria-labelledby': 'side-' + c.key }, buttons),
       ]);
     });
+  }
 
-    var open = el('button', { type: 'button', class: 'mod-primary side-open', text: 'Open card' });
+  // Read-only details, shown when editing isn't available.
+  function details(card, note, action) {
+    var children = [el('h3', { class: 'side-label', text: 'Description' })];
+    children.push(
+      card.desc
+        ? el('div', { class: 'side-desc', text: card.desc })
+        : el('p', { class: 'side-empty', text: 'No description.' })
+    );
+    if (note) children.push(el('p', { class: 'side-note', text: note }));
+    if (action) children.push(action);
+    return el('div', { class: 'side-section' }, children);
+  }
+
+  // Editable name / dates / description, saved together with "Save changes".
+  function editForm(card) {
+    var form = drafts[card.id] || CardEdit.formFromCard(card);
+
+    var name = el('input', { type: 'text', id: 'f-name', value: form.name, autocomplete: 'off' });
+    var start = el('input', { type: 'date', id: 'f-start', value: form.start });
+    var due = el('input', { type: 'date', id: 'f-due', value: form.due });
+    var desc = el('textarea', { id: 'f-desc', rows: '8', placeholder: 'Add a more detailed description…' });
+    desc.value = form.desc;
+
+    var save = el('button', { type: 'submit', class: 'mod-primary', text: saving ? 'Saving…' : 'Save changes' });
+    var discard = el('button', { type: 'button', class: 'link-button', text: 'Discard changes' });
+    var dirtyNote = el('span', { class: 'side-dirty', text: 'Unsaved changes' });
+
+    function read() {
+      return { name: name.value, start: start.value, due: due.value, desc: desc.value };
+    }
+    function refresh() {
+      var f = read();
+      var dirty = CardEdit.isDirty(card, f);
+      if (dirty) drafts[card.id] = f;
+      else delete drafts[card.id];
+      save.disabled = saving || !dirty;
+      discard.hidden = !dirty;
+      dirtyNote.hidden = !dirty;
+    }
+
+    var formEl = el('form', { class: 'side-form', novalidate: 'novalidate' }, [
+      el('label', { class: 'field', for: 'f-name' }, [el('span', { text: 'Name' }), name]),
+      el('div', { class: 'field-row' }, [
+        el('label', { class: 'field', for: 'f-start' }, [el('span', { text: 'Start date' }), start]),
+        el('label', { class: 'field', for: 'f-due' }, [el('span', { text: 'Due date' }), due]),
+      ]),
+      el('label', { class: 'field', for: 'f-desc' }, [el('span', { text: 'Description' }), desc]),
+      el('div', { class: 'form-actions' }, [save, discard, dirtyNote]),
+    ]);
+
+    [name, start, due, desc].forEach(function (input) {
+      input.addEventListener('input', refresh);
+      input.addEventListener('change', refresh);
+    });
+    desc.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        formEl.requestSubmit ? formEl.requestSubmit() : save.click();
+      }
+    });
+    discard.addEventListener('click', function () {
+      delete drafts[card.id];
+      panelMessage = '';
+      renderPanel();
+    });
+    formEl.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = read();
+      var problem = CardEdit.validate(f);
+      if (problem) {
+        setMessage(problem, true);
+        return;
+      }
+      var fields = CardEdit.changes(card, f);
+      if (!Object.keys(fields).length) return;
+      saving = true;
+      setMessage('', false);
+      updateCard(card.id, fields)
+        .then(function (updated) {
+          ['name', 'desc', 'start', 'due'].forEach(function (k) {
+            if (updated && k in updated) card[k] = updated[k];
+            else if (k in fields) card[k] = fields[k];
+          });
+          delete drafts[card.id];
+          saving = false;
+          draw(keepPosition());
+          setMessage('Saved.', false);
+        })
+        .catch(function (err) {
+          saving = false;
+          if (err && err.message === 'not-authorized') {
+            setMessage('Your Trello connection has expired. Connect again to save; your changes are kept.', true);
+          } else {
+            setMessage('Could not save to Trello. Check your connection and try again; your changes are kept.', true);
+          }
+        });
+    });
+
+    refresh();
+    return el('div', { class: 'side-section' }, [formEl]);
+  }
+
+  function renderPanel() {
+    panelHost.textContent = '';
+    if (!selectedId || !source) return;
+    var found = findCard(selectedId);
+    if (!found) {
+      selectedId = null;
+      return;
+    }
+    var card = found.card;
+    var data = source.data[card.id] || {};
+    var dueDay = GanttModel.toDay(card.due);
+    var done = data[statusCat.cardKey] === statusCat.levels.length || card.dueComplete === true;
+    var overdue = !done && dueDay !== null && dueDay < GanttModel.dayOf(new Date());
+
+    var close = el('button', { type: 'button', class: 'side-close', 'aria-label': 'Close panel', title: 'Close (Esc)', text: '×' });
+    close.addEventListener('click', function () {
+      select(null);
+    });
+
+    var body;
+    if (!canEdit) {
+      body = details(card, 'View only: workspace members can change cards.');
+    } else if (!auth.available) {
+      body = details(card, 'Editing the name, dates and description here needs a one-time setup (an API key). Use Open card for now.');
+    } else if (!auth.authorized) {
+      var connectBtn = el('button', { type: 'button', class: 'mod-primary', text: 'Connect to Trello' });
+      connectBtn.addEventListener('click', connect);
+      body = details(card, 'Connect once to edit the name, dates and description right here.', connectBtn);
+    } else {
+      body = editForm(card);
+    }
+
+    var open = el('button', { type: 'button', class: 'side-open', text: 'Open card' });
     open.addEventListener('click', function () {
       openCard(card.id);
     });
 
-    return el('aside', { class: 'side', 'aria-label': 'Card details' }, [
-      el('div', { class: 'side-head' }, [el('h2', { class: 'side-title', text: card.name }), close]),
-      el('p', { class: 'side-meta', text: 'In list: ' + found.list.name }),
-      el('p', { class: 'side-dates' + (overdue ? ' is-overdue' : ''), text: datesText(card) + (overdue ? ' · Overdue' : '') }),
-    ]
-      .concat(sections)
-      .concat([
-        el('p', {
-          class: 'message',
-          text: panelMessage || (canEdit ? '' : 'View only: workspace members can change these.'),
-        }),
-        el('div', { class: 'side-actions' }, [
-          open,
-          el('span', { class: 'side-hint', text: 'Dates, name and description are edited on the card.' }),
-        ]),
-      ]));
+    var title = card.name + (drafts[card.id] ? ' •' : '');
+    panelHost.appendChild(
+      el('aside', { class: 'side', tabindex: '-1', 'aria-label': 'Card details' }, [
+        el('div', { class: 'side-head' }, [el('h2', { class: 'side-title', text: title }), close]),
+        el('p', { class: 'side-meta', text: 'In list: ' + found.list.name }),
+        el('p', { class: 'side-dates' + (overdue ? ' is-overdue' : ''), text: datesText(card) + (overdue ? ' · Overdue' : '') }),
+      ]
+        .concat(pickers(card, data))
+        .concat([
+          body,
+          el('p', {
+            class: 'message' + (panelError ? ' is-error' : ''),
+            role: panelError ? 'alert' : 'status',
+            text: panelMessage,
+          }),
+          el('div', { class: 'side-actions' }, [open]),
+        ]))
+    );
+  }
+
+  // Re-render the panel after data refreshes, unless someone is typing in it.
+  function refreshPanel() {
+    var active = document.activeElement;
+    var typing = active && panelHost.contains(active) && /^(INPUT|TEXTAREA)$/.test(active.tagName);
+    if (!typing) renderPanel();
   }
 
   document.addEventListener('keydown', function (e) {
@@ -216,6 +420,7 @@
         // First load starts at today; later refreshes keep the current position.
         draw(firstRender ? null : keepPosition());
         firstRender = false;
+        refreshPanel();
       });
     });
   }
@@ -541,11 +746,12 @@
       root.appendChild(tray);
     }
 
-    var panel = sidePanel();
-    if (panel) root.appendChild(panel);
   }
 
   root.appendChild(el('p', { class: 'loading', text: 'Loading cards…' }));
+
+  // Find out once whether this person has connected to Trello for editing.
+  checkAuth().then(refreshPanel);
 
   // Re-runs whenever board or card data changes while the view is open.
   t.render(function () {

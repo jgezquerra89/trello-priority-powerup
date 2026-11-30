@@ -669,3 +669,138 @@ button.side-close:hover {
   color: var(--muted);
   font-size: 12px;
 }
+
+/* ---------- side panel: details and edit form ---------- */
+.side:focus {
+  outline: none;
+}
+
+.side-desc {
+  max-height: 220px;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.side-empty,
+.side-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.side-note {
+  margin-top: 4px;
+}
+
+.side-section .mod-primary {
+  align-self: flex-start;
+  margin: 4px 0 0;
+}
+
+.side-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.field input,
+.field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--input-border);
+  border-radius: 3px;
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  box-shadow: none;
+}
+
+.field textarea {
+  min-height: 140px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.field input:focus,
+.field textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.form-actions .mod-primary {
+  margin: 0;
+}
+
+.form-actions .mod-primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.side-dirty {
+  color: var(--muted);
+  font-size: 12px;
+  font-style: italic;
+}
+
+.side-dirty[hidden],
+.form-actions [hidden] {
+  display: none;
+}
+
+.message.is-error {
+  color: var(--today);
+}
+
+button.side-open {
+  margin: 0;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+button.side-open:hover {
+  background: var(--btn-hover);
+}

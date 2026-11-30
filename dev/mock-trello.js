@@ -57,6 +57,21 @@
         setTimeout(notify, 0);
         return Promise.resolve();
       },
+      getRestApi: function () {
+        return {
+          isAuthorized: function () {
+            return Promise.resolve(!!store.restAuthorized);
+          },
+          authorize: function () {
+            if (store.restDenyAuthorize) return Promise.reject(new Error('denied'));
+            store.restAuthorized = true;
+            return Promise.resolve('mock-token');
+          },
+          getToken: function () {
+            return Promise.resolve(store.restAuthorized ? 'mock-token' : null);
+          },
+        };
+      },
       lists: function () {
         return Promise.resolve(clone(store.lists || []));
       },
@@ -96,6 +111,32 @@
       memberCanWriteToModel: function () { return store.canEdit; },
     };
   }
+
+  // Fake Trello REST API: PUT https://api.trello.com/1/cards/:id updates the mock board.
+  var realFetch = window.fetch ? window.fetch.bind(window) : null;
+  window.fetch = function (url, opts) {
+    var m = /^https:\/\/api\.trello\.com\/1\/cards\/([^/?]+)$/.exec(String(url));
+    if (!m || !opts || opts.method !== 'PUT') return realFetch(url, opts);
+    var body = JSON.parse(opts.body || '{}');
+    store.lastApiCall = { cardId: decodeURIComponent(m[1]), body: clone(body) };
+    function respond(status, data) {
+      return Promise.resolve(new Response(JSON.stringify(data), { status: status, headers: { 'Content-Type': 'application/json' } }));
+    }
+    if (store.restFail) return respond(500, { message: 'mock failure' });
+    if (!body.key || body.token !== 'mock-token') return respond(401, { message: 'invalid token' });
+    var card = null;
+    (store.lists || []).forEach(function (l) {
+      (l.cards || []).forEach(function (c) {
+        if (c.id === store.lastApiCall.cardId) card = c;
+      });
+    });
+    if (!card) return respond(404, { message: 'not found' });
+    ['name', 'desc', 'start', 'due'].forEach(function (k) {
+      if (k in body) card[k] = body[k];
+    });
+    setTimeout(notify, 0);
+    return respond(200, clone(card));
+  };
 
   window.TrelloPowerUp = {
     initialize: function (capabilities) { store.capabilities = capabilities; },

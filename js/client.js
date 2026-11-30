@@ -34,6 +34,8 @@
     return t.get('board', 'shared', category.namesKey, null);
   }
 
+  var CONFIG = window.POWERUP_CONFIG || {};
+
   TrelloPowerUp.initialize({
     // Board header button: opens the full-screen Gantt view.
     'board-buttons': function () {
@@ -123,5 +125,5 @@
         height: 460,
       });
     },
-  });
+  }, CONFIG.appKey ? { appKey: CONFIG.appKey, appName: CONFIG.appName } : undefined);
 })();

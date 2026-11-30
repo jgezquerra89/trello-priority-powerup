@@ -11,8 +11,14 @@
   </head>
   <body class="gantt-page">
     <div id="gantt"></div>
+    <script src="../js/config.js"></script>
+    <script>
+      // Preview: pretend an API key is configured unless ?nokey is in the URL.
+      if (!/[?&]nokey\b/.test(location.search)) window.POWERUP_CONFIG.appKey = 'mock-key';
+    </script>
     <script src="../js/categories.js"></script>
     <script src="../js/gantt-model.js"></script>
+    <script src="../js/card-edit.js"></script>
     <script src="../js/ui.js"></script>
     <script src="../js/gantt.js"></script>
   </body>

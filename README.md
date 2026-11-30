@@ -33,9 +33,20 @@ Click **Gantt** in the board header. Every card on the board with dates becomes 
 - **Overdue** (due date passed, not done): red outline.
 - The dot before each card name is its Priority color, and a red line marks today.
 - **Days / Weeks / Months** zoom, plus **Today** to jump back. Zoom and Hide done are remembered per browser.
-- Click a bar or a card name to open a **side panel**: the card's list and dates, plus one-click **Status** and **Priority** pickers that save immediately. **Open card** jumps to the card, and **Esc** closes the panel. Cards with no dates are listed under the chart and open the same panel.
+- Click a bar or a card name to open a **side panel** (cards with no dates are listed under the chart and open it too):
+  - One-click **Status** and **Priority** pickers that save immediately.
+  - An edit form for the card's **name, start date, due date and description**. Click **Save changes** (or press Ctrl/⌘+Enter in the description). Unsaved edits are kept if you close the panel or a save fails, and the title shows a • until they're saved.
+  - **Open card** jumps to the full card. **Esc** closes the panel.
 
-Dates, names and descriptions are changed on the card itself; the chart updates when they change. It shows the current board only, and archived cards are left out.
+Editing name, dates and description uses Trello's API, so it needs the one-time setup below. Each person also clicks **Connect to Trello** in the panel once. Until then, the panel shows the description read-only.
+
+### Turning on editing (one-time API key)
+
+1. In <https://trello.com/power-ups/admin>, open the Power-Up and go to **API key**. Click **Generate a new API key**.
+2. Under **Allowed origins**, add `https://jgezquerra89.github.io` (the host serving the Power-Up).
+3. Put the key in `js/config.js` as `appKey`, then commit and push. The API key is a public identifier, safe to commit. Each person's access token stays in their own browser, and the code never sends it in a URL.
+
+Leaving `appKey` empty turns this editing off; everything else keeps working. It shows the current board only, and archived cards are left out.
 
 ## Install it for your workspace
 
@@ -88,8 +99,10 @@ Then open <http://localhost:8791/dev/preview.html>. It's a fake Trello board tha
 | `settings.html`, `js/settings.js` | Board settings popup for renaming options |
 | `gantt.html`, `js/gantt.js`, `css/gantt.css` | Full-screen Gantt view and its side panel, opened from the board button |
 | `js/gantt-model.js` | Turns lists and card dates into timeline rows (no Trello code) |
+| `js/card-edit.js` | Side-panel form logic: date conversion, validation, changed fields (no Trello code) |
+| `js/config.js` | Power-Up settings: the Trello API key for editing from the Gantt view |
 | `js/categories.js` | Categories, options, names, badges, sorting (no Trello code) |
 | `js/ui.js`, `css/powerup.css` | Shared helpers and styles for the settings popup and Gantt view |
 | `img/` | Icons |
-| `test/` | Unit tests for `js/categories.js` and `js/gantt-model.js` |
+| `test/` | Unit tests for `js/categories.js`, `js/gantt-model.js` and `js/card-edit.js` |
 | `dev/` | Local preview only: mock Trello, preview board, static server |
